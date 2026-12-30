@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChatZul — Prueba Supabase</title>
+<style>
+body {
+font-family: system-ui, -apple-system, sans-serif;
+background: #0f172a;
+color: #f8fafc;
+margin: 0;
+padding: 20px;
+}
+.card {
+max-width: 520px;
+margin: 0 auto;
+background: #1e293b;
+border: 1px solid #334155;
+border-radius: 14px;
+padding: 18px;
+}
+h1 {
+margin: 0 0 12px;
+font-size: 1.3rem;
+}
+.row {
+display: flex;
+flex-direction: column;
+gap: 8px;
+margin-bottom: 14px;
+}
+input, button {
+padding: 10px 12px;
+border-radius: 8px;
+border: 1px solid #475569;
+font-size: 0.95rem;
+}
+input {
+background: #0f172a;
+color: #f8fafc;
+}
+button {
+background: #2563eb;
+color: #fff;
+border: none;
+font-weight: 600;
+cursor: pointer;
+}
+button.secondary {
+background: #334155;
+}
+.btns {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 8px;
+}
+pre {
+background: #020617;
+padding: 12px;
+border-radius: 8px;
+overflow: auto;
+font-size: 0.82rem;
+white-space: pre-wrap;
+}
+img.preview {
+max-width: 100%;
+border-radius: 10px;
+margin-top: 10px;
+display: none;
+}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>ChatZul</h1>
+
+<div class="row">
+<input id="email" type="email" placeholder="Correo electrónico" />
+<input id="password" type="password" placeholder="Contraseña (mín. 6 caracteres)" />
+<div class="btns">
+<button id="btnSignUp" type="button">Registrarse</button>
+<button id="btnSignIn" type="button" class="secondary">Iniciar sesión</button>
+</div>
+</div>
+
+<div class="row">
+<button id="btnCheckDb" type="button" class="secondary">Probar tabla profiles</button>
+</div>
+
+<div class="row">
+<input id="fileInput" type="file" accept="image/,video/" />
+<button id="btnUpload" type="button">Subir a bucket media</button>
+<img id="uploadedImg" class="preview" alt="Archivo subido" />
+</div>
+
+<pre id="log">Listo para probar...</pre>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://amngfmrgigbkkbznwfdx.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_HeBexfiK2Cqen1LD91bMlg_Hbj8z2dL";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const logEl = document.getElementById("log");
+const log = (msg, obj) => {
+logEl.textContent = msg + (obj ? "\n" + JSON.stringify(obj, null, 2) : "");
+};
+
+document.getElementById("btnSignUp").onclick = async () => {
+const email = document.getElementById("email").value.trim();
+const password = document.getElementById("password").value;
+const { data, error } = await supabaseClient.auth.signUp({ email, password });
+log(error ? "Error registro:" : "Registro enviado:", error || data.user?.email);
+};
+
+document.getElementById("btnSignIn").onclick = async () => {
+const email = document.getElementById("email").value.trim();
+const password = document.getElementById("password").value;
+const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+log(error ? "Error login:" : "Sesión iniciada:", error || data.user?.email);
+};
+
+document.getElementById("btnCheckDb").onclick = async () => {
+const { data, error } = await supabaseClient.from("profiles").select("*").limit(5);
+log(error ? "Error profiles:" : "Profiles OK:", error || data);
+};
+
+document.getElementById("btnUpload").onclick = async () => {
+const input = document.getElementById("fileInput");
+const file = input.files?.[0];
+if (!file) return log("Selecciona una imagen o video primero.");
+
+const { data: authData } = await supabaseClient.auth.getUser();
+if (!authData?.user) {
+return log("Inicia sesión primero (la política de subida pide usuario autenticado).");
+}
+
+const ext = file.name.split(".").pop() || "bin";
+const path = ${authData.user.id}/${Date.now()}.${ext};
+
+const { error: upError } = await supabaseClient.storage
+.from("media")
+.upload(path, file, { upsert: false });
+
+if (upError) return log("Error al subir:", upError);
+
+const { data: pubData } = supabaseClient.storage.from("media").getPublicUrl(path);
+log("Subido a media:", pubData.publicUrl);
+
+if (file.type.startsWith("image/")) {
+const img = document.getElementById("uploadedImg");
+img.src = pubData.publicUrl;
+img.style.display = "block";
+}
+};
+</script>
+</body>
+</html>
